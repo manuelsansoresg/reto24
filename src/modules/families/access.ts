@@ -14,6 +14,7 @@ export async function currentAdult() {
       adult: {
         select: {
           id: true,
+          email: true,
           isAdmin: true,
           memberships: {
             select: {

@@ -25,14 +25,15 @@ model Session {
 }
 
 model Family {
+  purchases     Purchase[]
   requestedPlan Json?
-  id           String        @id @default(cuid())
-  name         String
-  timezone     String        @default("America/Merida")
-  members      Membership[]
-  children     Child[]
-  subscription Subscription?
-  activations  Activation[]
+  id            String        @id @default(cuid())
+  name          String
+  timezone      String        @default("America/Merida")
+  members       Membership[]
+  children      Child[]
+  subscription  Subscription?
+  activations   Activation[]
 }
 
 enum Role {
@@ -160,4 +161,27 @@ model Activation {
   endsAt   DateTime
 
   @@index([familyId, startsAt])
+}
+
+model Purchase {
+  id            String        @id @default(uuid())
+  familyId      String
+  family        Family        @relation(fields: [familyId], references: [id])
+  buyerEmail    String
+  priceId       String
+  pendingFamily String?       @unique
+  providerId    String?       @unique
+  state         PurchaseState @default(PENDING)
+  terms         Json
+  createdAt     DateTime      @default(now())
+  completedAt   DateTime?
+
+  @@index([familyId, createdAt])
+}
+
+enum PurchaseState {
+  PENDING
+  ACTIVE
+  CLOSED
+  REVIEW
 }

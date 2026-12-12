@@ -3,7 +3,7 @@ import { currentAdult } from "@/modules/families/access";
 import { redirect } from "next/navigation";
 import { Panel } from "@/components/Panel";
 import { db } from "@/lib/db";
-import { savePlan, activate } from "@/modules/billing/actions";
+import { savePlan } from "@/modules/billing/actions";
 import {
   cycles,
   labels,
@@ -93,11 +93,6 @@ const messages = new Map([
     "invalid",
     "No se guardó. Revisa que el nombre sea único, los precios válidos y elige al menos un módulo.",
   ],
-  ["activated", "Suscripción activada."],
-  [
-    "blocked",
-    "No se pudo activar. Revisa la vigencia, la tarifa y el límite de hijos.",
-  ],
 ]);
 export default async function Admin({
   searchParams,
@@ -107,7 +102,7 @@ export default async function Admin({
   const adult = await currentAdult();
   if (!adult?.isAdmin) redirect("/familia");
   const message = messages.get((await searchParams).msg ?? "");
-  const [plans, families] = await Promise.all([
+  const [plans, families, purchases, pendingCount] = await Promise.all([
     db().plan.findMany({
       include: { prices: { where: { currency: "MXN" } } },
       orderBy: { name: "asc" },
@@ -116,7 +111,6 @@ export default async function Admin({
       select: {
         id: true,
         name: true,
-        requestedPlan: true,
         timezone: true,
         subscription: true,
         members: {
@@ -126,16 +120,13 @@ export default async function Admin({
       },
       orderBy: { name: "asc" },
     }),
+    db().purchase.findMany({
+      take: 25,
+      orderBy: { createdAt: "desc" },
+      include: { family: { select: { name: true } } },
+    }),
+    db().purchase.count({ where: { state: "PENDING" } }),
   ]);
-  const options = plans.flatMap((p) =>
-    p.prices
-      .filter((x) => x.enabled)
-      .map((x) => (
-        <option key={x.id} value={x.id}>
-          {p.name} · {labels[x.period]} · {money(x.amountMinor)}
-        </option>
-      )),
-  );
   return (
     <Panel title="Planes y suscripciones" admin>
       {message && <p role="status">{message}</p>}
@@ -150,7 +141,7 @@ export default async function Admin({
             "Suscripciones activas",
             families.filter((f) => active(f.subscription)).length,
           ],
-          ["Solicitudes", families.filter((f) => f.requestedPlan).length],
+          ["Pagos pendientes", pendingCount],
         ].map(([name, count]) => (
           <div key={name}>
             <strong>{count}</strong>
@@ -184,59 +175,52 @@ export default async function Admin({
             </details>
           ))}
         </section>
-        <section id="familias">
-          <h2>Familias</h2>
-          <p>
-            La activación comienza hoy. La renovación es manual y no se realiza
-            ningún cobro.
-          </p>
-          {!families.length && <p>Aún no hay familias registradas.</p>}
-          {families.map((f) => {
-            const sub = f.subscription;
-            return (
+        <div>
+          <section id="familias">
+            <h2>Familias</h2>
+            {!families.length && <p>Aún no hay familias registradas.</p>}
+            {families.map((f) => (
               <article key={f.id}>
                 <h3>{f.name}</h3>
-                {f.requestedPlan != null && (
-                  <p role="status">
-                    Solicita {termsOf(f.requestedPlan).plan.name} ·{" "}
-                    {labels[termsOf(f.requestedPlan).period]} ·{" "}
-                    {money(termsOf(f.requestedPlan).amountMinor)}
-                  </p>
-                )}
                 <small>{f.members.map((m) => m.adult.email).join(", ")}</small>
-                {sub ? (
-                  <p>
-                    {termsOf(sub.terms).plan.name} ·{" "}
-                    {active(sub) ? "Vence" : "Venció"} el{" "}
-                    {sub.endsAt.toLocaleDateString("es-MX", {
-                      timeZone: f.timezone,
-                    })}
-                  </p>
-                ) : (
-                  <p>Sin plan</p>
-                )}
-                {!active(sub) &&
-                  (options.length ? (
-                    <form action={activate}>
-                      <input type="hidden" name="family" value={f.id} />
-                      <label>
-                        Plan y periodo
-                        <select name="price" required defaultValue="">
-                          <option value="" disabled>
-                            Selecciona una tarifa
-                          </option>
-                          {options}
-                        </select>
-                      </label>
-                      <button>Activar suscripción</button>
-                    </form>
-                  ) : (
-                    <p>Agrega un precio a un plan para poder activarlo.</p>
-                  ))}
+                <p>
+                  {f.subscription
+                    ? termsOf(f.subscription.terms).plan.name +
+                      " · " +
+                      (active(f.subscription) ? "Activa" : "Vencida")
+                    : "Sin suscripción"}
+                </p>
               </article>
-            );
-          })}
-        </section>
+            ))}
+          </section>
+          <section id="pagos">
+            <h2>Últimos pagos</h2>
+            {!purchases.length && <p>Aún no hay compras registradas.</p>}
+            {purchases.map((p) => {
+              const terms = termsOf(p.terms);
+              return (
+                <article key={p.id}>
+                  <h3>{p.family.name}</h3>
+                  <p>
+                    {terms.plan.name} · {labels[terms.period]} ·{" "}
+                    {money(terms.amountMinor)}
+                  </p>
+                  <p>
+                    {
+                      {
+                        PENDING: "Pendiente",
+                        ACTIVE: "Confirmado",
+                        CLOSED: "Sin pago",
+                        REVIEW: "Requiere revisión",
+                      }[p.state]
+                    }
+                  </p>
+                  {p.providerId && <small>Orden {p.providerId}</small>}
+                </article>
+              );
+            })}
+          </section>
+        </div>
       </div>
     </Panel>
   );

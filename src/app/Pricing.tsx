@@ -55,7 +55,7 @@ export default async function Pricing({ signed }: { signed: boolean }) {
                     (signed ? "/familia?" : "/?registro=1&") + "tarifa=" + p.id
                   }
                 >
-                  Elegir plan →
+                  Comprar plan →
                 </Link>
               </div>
             </article>
@@ -63,7 +63,7 @@ export default async function Pricing({ signed }: { signed: boolean }) {
       </div>
       <p>
         {prices.length
-          ? "Activación y renovación manuales. Elegir un plan no genera ningún cargo."
+          ? "Activación al confirmar el pago. Renueva cuando termine tu periodo, sin cargos automáticos."
           : "Aún no hay tarifas disponibles. Puedes probar la demo sin registrarte."}
       </p>
     </div>

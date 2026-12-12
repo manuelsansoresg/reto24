@@ -23,3 +23,18 @@ La migración 002_subscription_log registra cada activación. Los importes son t
 Se probaron en MySQL los permisos administrativos, el bloqueo de tarifas desactivadas y suscripciones vigentes, el historial y la conservación del precio. También se comprobaron por HTTP el acceso a /admin y el aislamiento de /familia con sesiones temporales.
 
 Siguiente bloque: perfiles infantiles, límites por plan y misiones. Antes de publicar incorporar límites de intentos, verificación de correo y recuperación de cuenta.
+
+## Compra en línea
+
+Aplica la migración 004_checkout mediante `npm run db:deploy`. La compra con
+Checkout Pro (Orders API) requiere `RETO24_PUBLIC_URL` con el origen HTTPS del
+sitio, `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` de la misma aplicación y entorno.
+En Mercado Pago configura el evento **Orders** para
+`<RETO24_PUBLIC_URL>/api/mercadopago` y prueba un checkout completo antes de
+habilitar credenciales reales. Usa una base separada para la prueba del flujo de pago.
+
+El regreso del checkout solo muestra el estado. El webhook firma el evento y
+RETO24 consulta la orden y verifica estado, moneda y monto antes de activar.
+Una orden sin pago terminal permite iniciar otra compra. Los cambios de precio
+no alteran una orden ya creada. Los planes con importe cero se activan sin checkout.
+Las solicitudes del flujo anterior se conservan como datos históricos.

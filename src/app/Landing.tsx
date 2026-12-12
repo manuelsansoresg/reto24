@@ -105,7 +105,7 @@ export default async function Landing() {
           ],
           [
             "¿Cómo se activa un plan?",
-            "La administración de RETO24 asigna el plan de forma manual. Puede tener vigencia mensual, semestral o anual.",
+            "Elige un periodo y completa el pago. El plan se activa cuando se confirma el pago. Tú decides cuándo renovar.",
           ],
         ].map(([q, a]) => (
           <details key={q}>

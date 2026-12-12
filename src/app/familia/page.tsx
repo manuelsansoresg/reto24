@@ -1,4 +1,6 @@
-import { requestPlan } from "@/modules/billing/actions";
+import { buyPlan } from "@/modules/billing/actions";
+import { paymentConfig } from "@/modules/billing/mercadopago";
+import { periods } from "@/modules/billing/terms";
 import { currentAdult } from "@/modules/families/access";
 import { redirect } from "next/navigation";
 import { Panel } from "@/components/Panel";
@@ -13,11 +15,15 @@ import {
 export default async function Family({
   searchParams,
 }: {
-  searchParams: Promise<{ tarifa?: string }>;
+  searchParams: Promise<{ tarifa?: string; orden?: string; compra?: string }>;
 }) {
+  const { tarifa, orden, compra } = await searchParams;
   const adult = await currentAdult();
-  if (!adult) redirect("/");
-  const { tarifa } = await searchParams;
+  if (!adult)
+    redirect(
+      "/?acceso=1" + (tarifa ? "&tarifa=" + encodeURIComponent(tarifa) : ""),
+    );
+  const paymentsReady = !!paymentConfig();
   const offer = tarifa
     ? await db().price.findFirst({
         where: { id: tarifa, enabled: true, currency: "MXN" },
@@ -32,7 +38,13 @@ export default async function Family({
         select: {
           name: true,
           id: true,
-          requestedPlan: true,
+          purchases: {
+            where: {
+              OR: [{ state: "PENDING" }, ...(orden ? [{ id: orden }] : [])],
+            },
+            orderBy: { createdAt: "desc" },
+            take: 2,
+          },
           timezone: true,
           subscription: true,
         },
@@ -41,9 +53,20 @@ export default async function Family({
   });
   return (
     <Panel title="Mi familia" admin={adult.isAdmin}>
+      {compra === "error" && (
+        <p role="alert">
+          No se pudo abrir el pago. Revisa la tarifa e inténtalo de nuevo.
+        </p>
+      )}
       {memberships.map(({ family, role }) => {
         const sub = family.subscription;
         const terms = sub && termsOf(sub.terms);
+        const pending = family.purchases.find((p) => p.state === "PENDING");
+        const returned = family.purchases.find((p) => p.id === orden);
+        const pendingTerms = pending && termsOf(pending.terms);
+        const selection = pending
+          ? { id: pending.priceId, ...pendingTerms! }
+          : offer;
         return (
           <section key={family.id}>
             <small>{role === "OWNER" ? "Titular" : "Tutor"}</small>
@@ -76,42 +99,60 @@ export default async function Family({
                 </p>
               </>
             ) : (
-              <p>Tu familia aún no tiene un plan asignado.</p>
+              <p>Tu familia aún no tiene un plan activo.</p>
             )}
-            {role === "OWNER" && family.requestedPlan != null && (
+            {role === "OWNER" && returned && (
               <p role="status">
-                Solicitud pendiente · {termsOf(family.requestedPlan).plan.name}{" "}
-                · {labels[termsOf(family.requestedPlan).period]}
+                {
+                  {
+                    ACTIVE: "Pago confirmado. Tu plan está activo.",
+                    PENDING:
+                      "Pago pendiente de confirmación. Actualiza esta página en unos momentos.",
+                    CLOSED: "La orden se cerró sin completar el pago.",
+                    REVIEW: "Esta compra está en revisión.",
+                  }[returned.state]
+                }
               </p>
             )}
-            {tarifa &&
-              (!offer ? (
+            {role === "OWNER" &&
+            !active(sub) &&
+            selection &&
+            (tarifa || pending) ? (
+              <form action={buyPlan}>
+                <input type="hidden" name="family" value={family.id} />
+                <input type="hidden" name="price" value={selection.id} />
+                <input
+                  type="hidden"
+                  name="amount"
+                  value={selection.amountMinor}
+                />
+                <h3>
+                  {selection.plan.name} · {labels[selection.period]}
+                </h3>
                 <p>
-                  Tarifa no disponible. <a href="/#planes">Ver planes</a>
+                  {money(selection.amountMinor)} por {periods[selection.period]}{" "}
+                  {periods[selection.period] === 1 ? "mes" : "meses"}.
+                  Renovación manual.
                 </p>
-              ) : active(sub) ? (
-                <p>Podrás elegir otro plan al vencer tu suscripción.</p>
-              ) : role === "OWNER" ? (
-                <form action={requestPlan}>
-                  <input type="hidden" name="family" value={family.id} />
-                  <input type="hidden" name="price" value={offer.id} />
-                  <input
-                    type="hidden"
-                    name="amount"
-                    value={offer.amountMinor}
-                  />
-                  <h3>
-                    {offer.plan.name} · {labels[offer.period]}
-                  </h3>
-                  <p>
-                    {money(offer.amountMinor)} · Activación manual sin cargo
-                    automático.
-                  </p>
-                  <button>Solicitar plan</button>
-                </form>
-              ) : (
-                <p>Solo el titular puede solicitar el plan.</p>
-              ))}
+                {!paymentsReady && selection.amountMinor > 0 && (
+                  <p>Los pagos en línea aún no están habilitados.</p>
+                )}
+                <button disabled={!paymentsReady && selection.amountMinor > 0}>
+                  {selection.amountMinor === 0
+                    ? "Activar plan gratis"
+                    : pending
+                      ? "Consultar o continuar pago"
+                      : "Pagar con Mercado Pago"}
+                </button>
+              </form>
+            ) : (
+              !active(sub) &&
+              role === "OWNER" && (
+                <p>
+                  <a href="/#planes">Ver planes disponibles</a>
+                </p>
+              )
+            )}
           </section>
         );
       })}
