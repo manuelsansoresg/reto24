@@ -11,15 +11,21 @@ export default async function Home({
     error?: string;
     acceso?: string;
     tarifa?: string;
+    actualizada?: string;
   }>;
 }) {
-  const { registro, error, acceso, tarifa } = await searchParams;
+  const { registro, error, acceso, tarifa, actualizada } = await searchParams;
   if (!registro && !error && !acceso) return <Landing />;
   const ready = !!process.env.DATABASE_URL;
   return (
     <main>
       <Brand />
       <h1>{registro ? "Crea tu familia" : "Acceso para padres"}</h1>
+      {actualizada === "1" && (
+        <p role="status">
+          Tu cuenta se actualizó. Ingresa con tus nuevos datos.
+        </p>
+      )}
       <form action={enter}>
         <input type="hidden" name="tarifa" value={tarifa ?? ""} />
         {registro && (

@@ -16,7 +16,12 @@ export function Panel({
       <div className="panel">
         <nav>
           <Link href="/familia">Mi familia</Link>
-          {admin && <Link href="/admin">Administración</Link>}
+          {admin && (
+            <>
+              <Link href="/admin">Administración</Link>
+              <Link href="/admin/usuarios">Usuarios</Link>
+            </>
+          )}
           <form action={logout}>
             <button>Salir</button>
           </form>

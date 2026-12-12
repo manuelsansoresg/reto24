@@ -1,0 +1,1 @@
+ALTER TABLE `Adult` ADD COLUMN `disabledAt` DATETIME(3) NULL;

@@ -19,7 +19,7 @@ export async function enter(form: FormData) {
     (suffix ? "&" + suffix : "");
   const input = z
     .object({
-      email: z.email().max(191).toLowerCase(),
+      email: z.string().trim().toLowerCase().pipe(z.email().max(191)),
       password: z.string().min(12).max(128),
       family: register ? z.string().trim().min(1).max(60) : z.null(),
     })
@@ -46,10 +46,21 @@ export async function enter(form: FormData) {
         },
       });
     } else {
-      const adult = await db().adult.findUnique({ where: { email } });
+      const adult = await db().adult.findUnique({
+        where: { email, disabledAt: null },
+      });
       if (!adult || !(await verify(password, adult.passwordHash)))
         throw Error();
-      await db().session.create({ data: { ...session, adultId: adult.id } });
+      await db().adult.update({
+        where: {
+          id: adult.id,
+          disabledAt: null,
+          passwordHash: adult.passwordHash,
+          email,
+        },
+        data: { sessions: { create: session } },
+        select: { id: true },
+      });
     }
   } catch {
     redirect(fail);

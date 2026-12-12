@@ -9,7 +9,11 @@ export async function currentAdult() {
   const token = (await cookies()).get("reto_session")?.value;
   if (!token) return null;
   const session = await db().session.findFirst({
-    where: { tokenHash: digest(token), expiresAt: { gt: new Date() } },
+    where: {
+      tokenHash: digest(token),
+      expiresAt: { gt: new Date() },
+      adult: { disabledAt: null },
+    },
     select: {
       adult: {
         select: {
