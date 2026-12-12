@@ -94,11 +94,6 @@ main:has(.desk) > .brand {
 .desk h3 {
   margin: 0 0 4px;
 }
-.desk input,
-.desk select {
-  background: white;
-  min-width: 0;
-}
 .desk button {
   background: #5325ca;
 }

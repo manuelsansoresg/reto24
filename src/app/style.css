@@ -38,6 +38,8 @@ label {
   font-size: 14px;
 }
 input,
+select,
+textarea,
 button {
   font: inherit;
   width: 100%;
@@ -45,6 +47,58 @@ button {
   border-radius: 12px;
   padding: 14px;
   margin: 7px 0 18px;
+}
+input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+select,
+textarea {
+  display: block;
+  min-height: 48px;
+  min-width: 0;
+  background-color: white;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1.25;
+}
+select:not([multiple], [size]) {
+  appearance: none;
+  padding-inline-end: 42px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right 20px center,
+    right 15px center;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+}
+html[dir="rtl"] select:not([multiple], [size]) {
+  background-position:
+    left 15px center,
+    left 20px center;
+}
+select:enabled {
+  cursor: pointer;
+}
+textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+:is(input, select, textarea):focus-visible {
+  border-color: #653bdd;
+  outline: 2px solid #653bdd;
+  outline-offset: 2px;
+}
+:is(input, select, textarea):disabled {
+  background-color: #edf0f8;
+  color: #586183;
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  select:not([multiple], [size]) {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: 14px;
+  }
 }
 button {
   background: #5425bf;
@@ -137,16 +191,6 @@ small {
   height: 20px;
   margin: 0;
   accent-color: #5425bf;
-}
-select {
-  display: block;
-  width: 100%;
-  background: white;
-  color: inherit;
-  border: 1px solid #bac2da;
-  border-radius: 12px;
-  padding: 14px;
-  margin: 8px 0;
 }
 .badge,
 [role="status"] {
