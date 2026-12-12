@@ -33,6 +33,9 @@
     "typescript": "^5.9.3"
   },
   "overrides": {
-    "effect": "^3.22.1"
+    "effect": "^3.22.1",
+    "prisma": {
+      "mysql2": "3.26.6"
+    }
   }
 }
