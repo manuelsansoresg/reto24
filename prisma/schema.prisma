@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model Adult {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  passwordHash String
+  isAdmin      Boolean      @default(false)
+  sessions     Session[]
+  memberships  Membership[]
+}
+
+model Session {
+  tokenHash String   @id @db.Char(64)
+  adultId   String
+  adult     Adult    @relation(fields: [adultId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model Family {
+  requestedPlan Json?
+  id           String        @id @default(cuid())
+  name         String
+  timezone     String        @default("America/Merida")
+  members      Membership[]
+  children     Child[]
+  subscription Subscription?
+  activations  Activation[]
+}
+
+enum Role {
+  OWNER
+  GUARDIAN
+}
+
+model Membership {
+  familyId String
+  adultId  String
+  role     Role
+  family   Family @relation(fields: [familyId], references: [id])
+  adult    Adult  @relation(fields: [adultId], references: [id])
+
+  @@id([familyId, adultId])
+}
+
+model Child {
+  id       String    @id @default(cuid())
+  familyId String
+  family   Family    @relation(fields: [familyId], references: [id])
+  nickname String
+  missions Mission[]
+
+  @@unique([familyId, id])
+}
+
+model Mission {
+  id         String     @id @default(cuid())
+  familyId   String
+  childId    String
+  child      Child      @relation(fields: [familyId, childId], references: [familyId, id])
+  title      String
+  activities Activity[]
+
+  @@unique([familyId, id])
+}
+
+enum ActivityState {
+  TODO
+  SUBMITTED
+  APPROVED
+}
+
+model Activity {
+  id        String        @id @default(cuid())
+  familyId  String
+  missionId String
+  mission   Mission       @relation(fields: [familyId, missionId], references: [familyId, id])
+  day       DateTime      @db.Date
+  title     String
+  state     ActivityState @default(TODO)
+  xp        Int           @db.UnsignedInt
+  coins     Int           @db.UnsignedInt
+  credit    Credit?
+
+  @@unique([familyId, id])
+  @@index([familyId, day, state])
+}
+
+model Credit {
+  familyId   String
+  activityId String
+  activity   Activity @relation(fields: [familyId, activityId], references: [familyId, id])
+  approvedBy String
+  xp         Int      @db.UnsignedInt
+  coins      Int      @db.UnsignedInt
+  createdAt  DateTime @default(now())
+
+  @@id([familyId, activityId])
+}
+
+model Plan {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  modules     Json
+  maxChildren Int     @db.UnsignedInt
+  prices      Price[]
+}
+
+enum Period {
+  MONTHLY
+  HALF_YEARLY
+  YEARLY
+}
+
+enum Renewal {
+  MANUAL
+  AUTOMATIC
+}
+
+model Price {
+  id            String         @id @default(cuid())
+  planId        String
+  plan          Plan           @relation(fields: [planId], references: [id])
+  period        Period
+  amountMinor   Int            @db.UnsignedInt
+  currency      String         @default("MXN") @db.Char(3)
+  enabled       Boolean        @default(false)
+  subscriptions Subscription[]
+
+  @@unique([planId, period, currency])
+}
+
+model Subscription {
+  familyId String   @id
+  family   Family   @relation(fields: [familyId], references: [id])
+  priceId  String
+  price    Price    @relation(fields: [priceId], references: [id])
+  renewal  Renewal  @default(MANUAL)
+  terms    Json
+  startsAt DateTime
+  endsAt   DateTime
+
+  @@index([endsAt])
+}
+
+model Activation {
+  id       String   @id @default(cuid())
+  familyId String
+  family   Family   @relation(fields: [familyId], references: [id])
+  adminId  String
+  terms    Json
+  startsAt DateTime
+  endsAt   DateTime
+
+  @@index([familyId, startsAt])
+}

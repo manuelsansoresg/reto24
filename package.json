@@ -1,0 +1,38 @@
+{
+  "name": "reto24",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "prisma generate && next dev",
+    "build": "prisma generate && next build --webpack",
+    "start": "next start",
+    "check": "prisma validate && prisma generate && tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "db:deploy": "prisma migrate deploy",
+    "admin": "node scripts/admin.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@js-temporal/polyfill": "^0.5.1",
+    "@prisma/adapter-mariadb": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^18.0.10",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.2",
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "effect": "^3.22.1"
+  }
+}
